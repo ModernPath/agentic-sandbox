@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bag check</title>
+<link rel="stylesheet" href="/static/sandbox.css">
+<style>
+:root{color-scheme:dark;--bg:#150a1b;--panel:#21112b;--line:#3c2550;--ink:#f6eef9;--mute:#bba8c6;--pur:#96169A;--pink:#FF16BC;--blue:#7d5cff;--ok:#44d68b;--bad:#ff5c7a;--warn:#ffb340}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:12px 16px 28px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.top h1{font-size:28px;line-height:1;margin:0;font-weight:800;letter-spacing:-.01em}
+.top h1 span{color:var(--pink)}
+.top .back{color:var(--mute);font-size:14px;font-weight:600}
+.stat{margin-left:auto;display:flex;gap:18px;font-size:15px;color:var(--mute)}
+.stat b{color:var(--ink);font-size:22px;font-variant-numeric:tabular-nums;display:block;line-height:1.1}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:start}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+#stage{height:clamp(220px,38vh,460px);border-radius:16px;border:1px solid var(--line)}
+@media(min-width:861px){#stage{height:auto;aspect-ratio:1.48}}
+.right{display:grid;gap:10px}
+.hud{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hud .lab{color:var(--mute);font-size:14px}
+.find{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
+.bar{height:8px;background:var(--panel);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--pur))}
+.monwrap{background:transparent;border:10px solid #2a1836;border-radius:18px;box-shadow:0 0 0 1px var(--line),0 18px 40px rgba(0,0,0,.45)}
+.monhead{background:#2a1836;margin:-10px -10px 0;padding:4px 12px 8px!important;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:2px 4px 6px}
+.monhead .rec{color:var(--pink)}
+#mon{position:relative;aspect-ratio:1.48;border-radius:6px;overflow:hidden;cursor:crosshair;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.mark{position:absolute;border:3px solid var(--ok);border-radius:10px;pointer-events:none;animation:pop .25s ease-out}
+.mark span{position:absolute;left:-3px;bottom:100%;margin-bottom:3px;white-space:nowrap;font-size:13px;font-weight:700;background:var(--ok);color:#06140c;padding:1px 7px;border-radius:6px}
+.mark.miss{border-color:var(--warn);border-style:dashed}.mark.miss span{background:var(--warn);color:#1c1000}
+.mark.info{border:2px solid rgba(255,255,255,.75)}.mark.info span{background:rgba(20,10,30,.85);color:#fff;font-weight:600}
+.mark.tgt{border-color:var(--pink)}.mark.tgt span{background:var(--pink);color:#fff}
+.tap{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid var(--bad);border-radius:50%;pointer-events:none;animation:pop .25s ease-out}
+.tap span{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;white-space:nowrap;font-size:13px;font-weight:700;background:var(--bad);color:#fff;padding:1px 7px;border-radius:6px}
+@keyframes pop{from{transform:scale(1.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.mark,.tap{animation:none}}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-weight:800;font-size:18px;padding:4px 14px;border-radius:10px;background:rgba(20,10,30,.85);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:8px 18px;font-weight:700}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.primary{background:var(--pink);color:#fff;font-size:17px}
+.primary:disabled{opacity:.45;cursor:default}
+.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.switch{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
+.switch input{width:22px;height:22px;accent-color:var(--pink)}
+.hint{color:var(--mute);font-size:13px;margin:0}
+.over{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(12,5,16,.72);backdrop-filter:blur(3px);overflow:auto}
+.over[hidden]{display:none}
+.card{width:min(760px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,30px);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.card h2{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:800}
+.card h2 span{color:var(--pink)}
+.card p{margin:0 0 12px}
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:600px){.tg{grid-template-columns:minmax(0,1fr)}}
+.tg div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px}
+.tg b{display:block;font-size:16px}
+.tg small{color:var(--mute);font-size:14px;line-height:1.4;display:block;margin-top:4px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin:0 3px}
+.o{background:#ff9a2e}.g{background:#3fbf4f}.b{background:#3b6dff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;flex:1 1 200px}
+.lb{margin-top:16px}
+.lb h3{font-size:16px;margin:0 0 6px}
+.lb ol{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.lb li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:6px 10px;font-size:15px}
+.lb li .n{color:var(--mute);font-variant-numeric:tabular-nums}
+.lb li .s{font-weight:800;font-variant-numeric:tabular-nums}
+.lb li.me{outline:2px solid var(--pink)}
+.lb li em{font-style:normal;font-size:12px;color:var(--mute);margin-left:6px}
+.big{font-size:clamp(56px,10vw,96px);font-weight:800;line-height:1;color:var(--pink);font-variant-numeric:tabular-nums}
+.kpis{display:flex;gap:22px;flex-wrap:wrap;margin:8px 0 14px;color:var(--mute)}
+.kpis b{display:block;color:var(--ink);font-size:24px}
+.learn{border-left:4px solid var(--pink);padding:4px 0 4px 12px;color:var(--ink)}
+#board .card{width:min(1000px,100%)}
+#board .lb li{font-size:clamp(18px,2.4vw,26px);padding:10px 16px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}}
+a{color:#ff7fd8}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--bg);font-weight:700}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="load">Loading the scanner… <span id="pct"></span></div>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="/">← All agents</a>
+    <h1>Bag <span>check</span></h1>
+    <div class="stat"><span>Bag<b id="bagn">–</b></span><span>Score<b id="score">0</b></span></div>
+  </div>
+  <div class="game">
+    <div id="stage" aria-label="3D view of the conveyor and X-ray scanner"></div>
+    <div class="right">
+      <div class="hud"><span class="lab">Find:</span><span class="find">Power banks</span><span class="find">Bottles over 100 ml</span><span class="find">Scissors</span></div>
+      <div class="bar" aria-hidden="true"><i id="timer"></i></div>
+      <div class="monwrap">
+        <div class="monhead"><span id="monmode">Monitor 1, dual energy</span><span class="rec" id="monstate">Standby</span></div>
+        <div id="mon" role="application" aria-label="X-ray image. Tap forbidden items."><div id="marks"></div><div id="toast"></div></div>
+      </div>
+      <div class="ctrl">
+        <button class="primary" id="release" disabled>Release bag</button>
+        <label class="switch"><input type="checkbox" id="dual" checked> Dual energy</label>
+      </div>
+      <p class="hint">Tap each forbidden item. Press <b>Release bag</b> when you're done, or straight away if the bag is clean. Points earned with dual energy off count 1.5×.</p>
+    </div>
+  </div>
+</div>
+
+<div class="over" id="intro">
+  <div class="card">
+    <h2>You're the <span>screener</span></h2>
+    <p>Six suitcases are coming through the X-ray. Tap every forbidden item on the monitor before the bag moves on. Some bags are clean.</p>
+    <div class="tg">
+      <div><b>Power bank</b><small>A row of round battery cells: <span class="dot b"></span>blue (metal) inside a plastic box.</small></div>
+      <div><b>Bottle over 100 ml</b><small>A big, smooth <span class="dot o"></span>orange (organic) shape with a small cap.</small></div>
+      <div><b>Scissors</b><small>Two thin <span class="dot b"></span>blue blades with ring handles.</small></div>
+    </div>
+    <p class="hint">Allowed: laptops, phones, keys, coins, umbrellas, chargers, headphones and small toiletries. Colours: <span class="dot o"></span>organic <span class="dot g"></span>mixed or light metal <span class="dot b"></span>metal.</p>
+    <div class="row">
+      <button class="primary" id="play">Start screening</button>
+      <span class="hint">Playing as <b id="who">you</b>. Your best score goes on the team leaderboard for 30 days.</span>
+    </div>
+    <div class="lb" id="lb1" hidden><h3>Top screeners</h3><ol></ol></div>
+    <p class="hint" style="margin-top:12px"><a href="#leaderboard">Open the leaderboard for a big screen</a></p>
+  </div>
+</div>
+
+<div class="over" id="outro" hidden>
+  <div class="card">
+    <p class="hint">Shift over. Your score</p>
+    <div class="big" id="final">0</div>
+    <div class="kpis"><span>Found<b id="kf">0</b></span><span>Missed<b id="km">0</b></span><span>False alarms<b id="kw">0</b></span></div>
+    <p class="learn">Why the colours? A dual-energy detector measures every line at two X-ray energies. Light materials such as water and plastic lose about the same at both; metals lose far more at the low energy. That ratio becomes the colour, which is what DT's dual-energy line detectors give a screener. Turn dual energy off and everything is just grey.</p>
+    <div class="row"><button class="primary" id="again">Screen again</button><span class="hint" id="saved" role="status"></span></div>
+    <div class="lb" id="lb2" hidden><h3>Top screeners</h3><ol></ol></div>
+  </div>
+</div>
+
+<div class="over" id="board" hidden>
+  <div class="card">
+    <h2>Bag check <span>leaderboard</span></h2>
+    <div class="lb"><h3>Best scores, last 30 days</h3><ol id="bestlist"></ol></div>
+    <p class="hint" style="margin-top:14px">Updates every few seconds. <a href="#">Back to the game</a></p>
+  </div>
+</div>
+
+<script src="/static/sandbox.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+{
+const $=id=>document.getElementById(id);
+const el=(t,a,k)=>window.Sandbox.el(t,a,k);
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+
+// ---------- renderer ----------
+const canvas=$('gl');
+const R=new THREE.WebGLRenderer({canvas,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.toneMapping=THREE.ACESFilmicToneMapping;R.outputColorSpace=THREE.SRGBColorSpace;
+const fit=()=>R.setSize(innerWidth,innerHeight,false);fit();addEventListener('resize',fit);
+
+// ---------- 3D stage ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color('#1d0f26');
+const cam=new THREE.PerspectiveCamera(34,1.5,0.05,30);
+scene.add(new THREE.HemisphereLight(0xffffff,0x3a2048,1.3));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(2,4,3);scene.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.1,...o});
+const add=(g,m,p,parent=scene)=>{const x=new THREE.Mesh(g,m);x.position.set(...p);parent.add(x);return x};
+add(new THREE.PlaneGeometry(14,8).rotateX(-Math.PI/2),M('#2a1736',{roughness:.9}),[0,0,0]);
+// belt
+const stripe=document.createElement('canvas');stripe.width=256;stripe.height=16;{const c=stripe.getContext('2d');c.fillStyle='#232026';c.fillRect(0,0,256,16);c.fillStyle='#2f2b33';for(let i=0;i<256;i+=32)c.fillRect(i,0,12,16)}
+const beltTex=new THREE.CanvasTexture(stripe);beltTex.wrapS=beltTex.wrapT=THREE.RepeatWrapping;beltTex.repeat.set(10,1);beltTex.colorSpace=THREE.SRGBColorSpace;
+add(new THREE.BoxGeometry(5.2,.06,.64),[M('#222'),M('#222'),new THREE.MeshStandardMaterial({map:beltTex,roughness:.8}),M('#222'),M('#222'),M('#222')],[0,.47,0]);
+for(const z of[-.35,.35])add(new THREE.BoxGeometry(5.2,.06,.04),M('#9a98a3',{metalness:.7,roughness:.3}),[0,.49,z]);
+for(const x of[-2.3,-1.2,1.2,2.3])for(const z of[-.3,.3])add(new THREE.BoxGeometry(.05,.44,.05),M('#555'),[x,.22,z]);
+// scanner housing
+const white=M('#ecebef'),purple=M('#96169A');
+add(new THREE.BoxGeometry(1.0,.34,1.0),white,[0,1.22,0]);
+add(new THREE.BoxGeometry(1.02,.07,1.02),purple,[0,1.06,0]);
+add(new THREE.BoxGeometry(1.0,.6,.08),white,[0,.76,-.46]);
+add(new THREE.BoxGeometry(1.0,.44,1.0),white,[0,.22,0]);
+add(new THREE.BoxGeometry(1.02,.05,1.02),purple,[0,.43,0]);
+for(const x of[-.48,.48])add(new THREE.BoxGeometry(.04,.6,.04),white,[x,.76,.48]);
+add(new THREE.BoxGeometry(.96,.58,.01),new THREE.MeshStandardMaterial({color:'#c9a6ff',transparent:true,opacity:.14,roughness:.1}),[0,.76,.48]);
+// x-ray fan beam and detector line
+const fanG=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([0,1.04,0, 0,.5,-.34, 0,.5,.34],3));
+const fanM=new THREE.MeshBasicMaterial({color:'#ff16bc',transparent:true,opacity:.22,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false});
+add(fanG,fanM,[0,0,0]);
+add(new THREE.BoxGeometry(.03,.006,.64),new THREE.MeshBasicMaterial({color:'#ff16bc'}),[0,.503,0]);
+// curtains
+const curtains=[];
+for(const x of[-.5,.5])for(let i=0;i<8;i++){const g=new THREE.Group();g.position.set(x,1.04,-.35+i*.1);const s=add(new THREE.BoxGeometry(.004,.5,.095),M('#3b3340',{transparent:true,opacity:.85}),[0,-.25,0],g);scene.add(g);curtains.push({g,x})}
+
+// ---------- X-ray pipeline ----------
+const W=.74,H=.5,RW=1024,RH=Math.round(1024*H/W);
+const rt=new THREE.WebGLRenderTarget(RW,RH,{type:THREE.HalfFloatType,depthBuffer:false});
+const xcam=new THREE.OrthographicCamera(-W/2,W/2,H/2,-H/2,.01,3);xcam.position.set(0,.6,0);xcam.up.set(0,0,-1);xcam.lookAt(0,0,0);
+const xscene=new THREE.Scene();
+const ZREF=.47,xmats={};
+const xmat=(m,d)=>{const k=m+d;if(xmats[k])return xmats[k];
+  const w=new THREE.Vector3(m==='o'?d:0,m==='a'?d:0,m==='s'?d:0);
+  return xmats[k]=new THREE.ShaderMaterial({uniforms:{w:{value:w},zRef:{value:ZREF}},
+    vertexShader:`varying float vz;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vz=-mv.z;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform vec3 w;uniform float zRef;varying float vz;void main(){float s=gl_FrontFacing?-1.:1.;gl_FragColor=vec4(w*s*(vz-zRef),0.);}`,
+    side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor})};
+const monScene=new THREE.Scene(),monCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const monU={tAcc:{value:rt.texture},reveal:{value:0},mono:{value:0},time:{value:0},res:{value:new THREE.Vector2(RW,RH)},idle:{value:1}};
+const monQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:monU,depthTest:false,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`uniform sampler2D tAcc;uniform float reveal,mono,time,idle;uniform vec2 res;varying vec2 vUv;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  void main(){vec2 uv=vUv;float n=h(floor(uv*res)+fract(time)*61.)-.5;
+    vec3 a=max(texture2D(tAcc,uv).rgb,0.);
+    float lo=24.*a.r+90.*a.g+620.*a.b, hi=18.*a.r+52.*a.g+180.*a.b;
+    float T=exp(-.5*(lo+hi)), k=1.-T, r=lo/max(hi,1e-4);
+    vec3 org=vec3(1.,.58,.16), grn=vec3(.24,.74,.26), blu=vec3(.18,.36,1.);
+    vec3 hue=mix(org,grn,smoothstep(1.42,1.68,r)); hue=mix(hue,blu,smoothstep(1.85,2.15,r));
+    vec3 c=mix(vec3(1.),hue,smoothstep(.02,.32,k)); c*=1.-.9*smoothstep(.35,.995,k);
+    vec3 g=vec3(pow(exp(-lo),.75))*vec3(.94,.96,1.);
+    c=mix(c,g,mono)+n*.05;
+    float edge=1.-reveal;
+    if(uv.x<edge||idle>.5){c=vec3(.035,.02,.06)+n*.04;}
+    c+=vec3(1.,.1,.75)*exp(-abs(uv.x-edge)*260.)*step(.001,reveal)*step(reveal,.999)*(1.-idle);
+    gl_FragColor=vec4(c,1.);}`}));monQuad.frustumCulled=false;monScene.add(monQuad);
+
+// ---------- items ----------
+let T={},dims={};
+function prepTemplates(root){
+  for(const n of root.children){const k=n.userData.kind&&n.name;if(!k)continue;T[k]=n;
+    const b=new THREE.Box3().setFromObject(n),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());dims[k]={sx:s.x,sy:s.y,sz:s.z,c}}
+}
+const TARGETS=['powerbank','bottle','scissors'];
+const OK=['laptop','phone','keys','coins','umbrella','headphones','charger','book','shoe','jeans','sweater','toiletries'];
+const BAGCOL=['#1b8a8a','#c2263f','#24356b','#e0a91b','#6b2d8f','#3c3c44','#2f7d3e'];
+let bag=null,vis=null,xbag=null;
+function packBag(targets){
+  const kinds=[...targets];
+  const fill=4+Math.floor(Math.random()*3);
+  const pool=[...OK].sort(()=>Math.random()-.5);
+  for(let i=0;i<fill;i++)kinds.push(pool[i]);
+  kinds.sort((a,b)=>(dims[b].sx*dims[b].sz)-(dims[a].sx*dims[a].sz)); // big things first, like real packing
+  const HX=.325,HZ=.205,placed=[];
+  const g=new THREE.Group();g.add(T.suitcase.clone(true));
+  for(const k of kinds){
+    const d=dims[k];let best=null;
+    for(let t=0;t<16;t++){
+      let th=t<12?rnd(0,Math.PI*2):(t%2?0:Math.PI/2);
+      const cs=Math.abs(Math.cos(th)),sn=Math.abs(Math.sin(th));
+      const ex=cs*d.sx/2+sn*d.sz/2,ez=sn*d.sx/2+cs*d.sz/2;
+      if(ex>HX||ez>HZ)continue;
+      const x=rnd(-HX+ex,HX-ex),z=rnd(-HZ+ez,HZ-ez);
+      let ov=0,top=.012;
+      for(const p of placed){const ix=Math.max(0,Math.min(x+ex,p.x1)-Math.max(x-ex,p.x0)),iz=Math.max(0,Math.min(z+ez,p.z1)-Math.max(z-ez,p.z0));if(ix*iz>0){ov+=ix*iz*(p.tgt||TARGETS.includes(k)?4:1);top=Math.max(top,p.top)}}
+      if(!best||ov<best.ov)best={ov,th,x,z,ex,ez,top};
+    }
+    if(!best)continue;
+    const y=Math.min(best.top+d.sy/2,.232-d.sy/2);
+    const o=T[k].clone(true);
+    o.position.set(best.x,y,best.z);o.rotation.y=best.th;
+    // the template's own centre is not always its origin
+    const off=d.c.clone().applyAxisAngle(new THREE.Vector3(0,1,0),best.th);o.position.sub(new THREE.Vector3(off.x,off.y,off.z));
+    g.add(o);g.updateMatrixWorld(true);
+    const bb=new THREE.Box3().setFromObject(o);
+    placed.push({k,o,label:o.userData.label,tgt:!!o.userData.target,x0:bb.min.x,x1:bb.max.x,z0:bb.min.z,z1:bb.max.z,top:bb.max.y,found:false});
+  }
+  g.traverse(m=>{if(m.isMesh)m.material=xmat(m.userData.m||'o',m.userData.d===1.15?.45:(m.userData.d||1))});
+  return{group:g,items:placed};
+}
+function renderXray(){
+  xscene.clear();xscene.add(bag.group);
+  R.setScissorTest(false);R.setRenderTarget(rt);R.setClearColor(0x000000,0);R.clear();R.render(xscene,xcam);R.setRenderTarget(null);
+}
+function makeVisual(){
+  if(vis)scene.remove(vis);
+  vis=T.suitcase.clone(true);
+  const col=new THREE.Color(pick(BAGCOL));let shell=null,big=0;
+  vis.traverse(m=>{if(m.isMesh){m.geometry.computeBoundingBox();const s=m.geometry.boundingBox.getSize(new THREE.Vector3());if(s.x*s.z>big){big=s.x*s.z;shell=m}}});
+  shell.material=M(col,{roughness:.35});vis.position.y=.538;
+  scene.add(vis);
+}
+
+// ---------- game state ----------
+const ROUNDS=6;
+const G={mode:'demo',round:0,score:0,found:0,missed:0,wrong:0,phase:'idle',t:0,x:-1.55,plan:[],usedMono:false};
+const setHud=()=>{$('score').textContent=G.score;$('bagn').textContent=G.mode==='play'?`${G.round} / ${ROUNDS}`:'–'};
+function toast(msg,col){const e=$('toast');e.textContent=msg;e.style.color=col||'#fff';e.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.opacity=0,1100)}
+function planGame(){
+  const clean=new Set();while(clean.size<2)clean.add(2+Math.floor(Math.random()*(ROUNDS-1)));
+  G.plan=[...Array(ROUNDS)].map((_,i)=>clean.has(i+1)?[]:[...TARGETS].sort(()=>Math.random()-.5).slice(0,Math.random()<.45?2:1));
+}
+function nextBag(){
+  $('marks').replaceChildren();
+  let tg;
+  if(G.mode==='play'){G.round++;if(G.round>ROUNDS)return endGame();tg=G.plan[G.round-1]}
+  else tg=Math.random()<.7?[pick(TARGETS)]:[];
+  bag=packBag(tg);renderXray();makeVisual();
+  G.phase='move';G.t=0;G.x=-1.55;G.bonusMono=0;
+  $('release').disabled=G.mode!=='play';$('monstate').textContent='Scanning';
+  setHud();
+}
+const pctRect=p=>{const l=(p.x0+W/2)/W*100,t=(p.z0+H/2)/H*100;return`left:${l}%;top:${t}%;width:${(p.x1-p.x0)/W*100}%;height:${(p.z1-p.z0)/H*100}%`};
+function mark(p,cls,label){const low=(p.z0+H/2)/H<.1;const box=el('div',{className:'mark '+cls,style:pctRect(p)},[el('span',{text:label,style:low?'bottom:auto;top:100%;margin:3px 0 0':''})]);$('marks').appendChild(box)}
+function award(pts){const m=!$('dual').checked&&pts>0?1.5:1;pts=Math.round(pts*m);G.score+=pts;setHud();return pts}
+$('mon').addEventListener('pointerdown',e=>{
+  if(G.mode!=='play'||!(G.phase==='move'||G.phase==='decide'))return;
+  const r=$('mon').getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+  if(px<1-monU.reveal.value)return; // not scanned yet
+  const x=-W/2+px*W,z=-H/2+py*H,m=.012;
+  const hits=bag.items.filter(p=>x>p.x0-m&&x<p.x1+m&&z>p.z0-m&&z<p.z1+m);
+  const t=hits.find(p=>p.tgt&&!p.found)||hits.find(p=>p.tgt);
+  if(t&&!t.found){t.found=true;G.found++;const left=G.phase==='move'?1:Math.max(0,1-G.t/DECIDE);const pts=award(100+Math.round(50*left));mark(t,'',`${t.label} +${pts}`);toast(`+${pts}`,'#44d68b');return}
+  if(t)return;
+  const what=hits.length?hits.sort((a,b)=>(a.x1-a.x0)*(a.z1-a.z0)-(b.x1-b.x0)*(b.z1-b.z0))[0].label+': allowed':'Nothing there';
+  G.wrong++;const pts=award(-25);
+  const lab=el('span',{text:`${what} ${pts}`,style:(px<.2?'left:0;transform:none':px>.8?'left:auto;right:0;transform:none':'')+(py>.85?';top:auto;bottom:100%;margin:0 0 4px':'')});
+  $('marks').appendChild(el('div',{className:'tap',style:`left:${px*100}%;top:${py*100}%`},[lab]));
+  
+});
+$('release').addEventListener('click',()=>{if(G.mode==='play'&&(G.phase==='move'||G.phase==='decide'))finishBag(true)});
+$('dual').addEventListener('change',()=>{if(G.mode==='play'&&!$('dual').checked)G.usedMono=true;monU.mono.value=$('dual').checked?0:1;$('monmode').textContent=$('dual').checked?'Monitor 1, dual energy':'Monitor 1, single energy'});
+const DECIDE=6.5;
+function finishBag(early){
+  G.phase='result';G.t=0;$('release').disabled=true;$('monstate').textContent='Result';monU.reveal.value=1;
+  if(G.mode!=='play'){for(const p of bag.items)mark(p,p.tgt?'tgt':'info',p.label);return}
+  const miss=bag.items.filter(p=>p.tgt&&!p.found);
+  const hadT=bag.items.some(p=>p.tgt);
+  for(const p of miss){G.missed++;award(-50);mark(p,'miss',`Missed: ${p.label} -50`)}
+  if(!miss.length&&early){const left=G.phase0==='move'?1:Math.max(0,1-G.tDecide/DECIDE);const pts=award((hadT?20:100)+Math.round(40*left));toast(hadT?`All found! +${pts}`:`Clean bag, cleared +${pts}`,'#44d68b')}
+  else if(!miss.length&&!hadT)toast('Clean bag','#fff');
+  else if(miss.length)toast(`Missed ${miss.length}`,'#ffb340');
+  
+}
+function endGame(){
+  G.mode='over';G.phase='idle';$('release').disabled=true;
+  $('saved').textContent='Saving your score…';
+  window.Sandbox.api('POST',API+'/scores',{score:G.score,found:G.found,missed:G.missed,false_alarms:G.wrong,bags:ROUNDS,single_energy:G.usedMono})
+    .then(()=>{$('saved').textContent='Saved to the leaderboard.';loadBoard()})
+    .catch(e=>{$('saved').textContent='Could not save the score: '+e.message});
+  $('final').textContent=G.score;$('kf').textContent=G.found;$('km').textContent=G.missed;$('kw').textContent=G.wrong;
+  $('outro').hidden=false;$('again').focus();
+  G.mode='demo';setTimeout(nextBag,600);
+}
+function start(){
+  $('intro').hidden=true;$('outro').hidden=true;
+  Object.assign(G,{mode:'play',round:0,score:0,found:0,missed:0,wrong:0,usedMono:!$('dual').checked});planGame();nextBag();
+}
+$('play').addEventListener('click',start);
+$('again').addEventListener('click',()=>{$('outro').hidden=true;$('intro').hidden=false;loadBoard();$('play').focus()});
+
+// ---------- loop ----------
+const clock=new THREE.Clock();
+function frame(){
+  const dt=Math.min(clock.getDelta(),.05);G.t+=dt;monU.time.value+=dt;
+  if(bag){
+    if(G.phase==='move'){G.x+=.5*dt;beltTex.offset.x-=.5*dt/0.52;if(G.x>=.75){G.x=.75;G.phase0='decide';if(G.mode==='play'){G.phase='decide';G.t=0;$('monstate').textContent='Decide'}else{finishBag(false)}}}
+    else if(G.phase==='decide'){G.tDecide=G.t;$('timer').style.width=Math.max(0,100-G.t/DECIDE*100)+'%';if(G.t>=DECIDE)finishBag(false)}
+    else if(G.phase==='result'){$('timer').style.width='0%';if(G.t>(G.mode==='play'?2.6:2.2)){G.phase='leave';G.t=0}}
+    else if(G.phase==='leave'){G.x+=1.3*dt;beltTex.offset.x-=1.3*dt/0.52;if(G.x>2.7){G.phase='idle';nextBag()}}
+    if(G.phase==='move'){G.phase0='move';$('timer').style.width='100%'}
+    vis.position.x=G.x;
+    monU.reveal.value=THREE.MathUtils.clamp((G.x+.37)/.74,0,1);monU.idle.value=0;
+    for(const c of curtains){const inside=Math.abs(G.x-c.x)<.38;c.g.rotation.z=THREE.MathUtils.lerp(c.g.rotation.z,inside?-.9*Math.sign(1):0,.15)}
+    fanM.opacity=Math.abs(G.x)<.4?.32+.1*Math.sin(monU.time.value*30):.12;
+  }
+  draw($('stage'),scene,cam,true);draw($('mon'),monScene,monCam,false);
+  requestAnimationFrame(frame);
+}
+function draw(el,sc,c,persp){
+  const r=el.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight||r.width<2)return;
+  const y=innerHeight-r.bottom;
+  R.setViewport(r.left,y,r.width,r.height);R.setScissor(r.left,y,r.width,r.height);R.setScissorTest(true);
+  if(persp){c.aspect=r.width/r.height;const f=c.aspect<1.2?1.35:1;c.position.set(-1.25*f,1.6*f,2.45*f);c.lookAt(.1,.62,0);c.updateProjectionMatrix()}
+  R.render(sc,c);
+}
+
+// ---------- leaderboard (host API) ----------
+const API='/api/agents/bag-check';let me='',best=[],poll=0;
+function rows(list){
+  if(!list.length)return[el('li',{},[el('span'),el('span',{text:'No games yet. Be the first screener.'}),el('span')])];
+  return list.map((r,i)=>el('li',{className:r.username===me?'me':''},[el('span',{className:'n',text:String(i+1)}),
+    el('span',{},[r.username,r.single_energy?el('em',{text:'single energy'}):null]),el('span',{className:'s',text:String(r.best)})]));
+}
+function drawBoards(){
+  $('bestlist').replaceChildren(...rows(best));
+  for(const id of['lb1','lb2']){const box=$(id);box.hidden=!best.length;box.querySelector('ol').replaceChildren(...rows(best))}
+}
+function loadBoard(){return window.Sandbox.api('GET',API+'/leaderboard?limit=10').then(d=>{best=Array.isArray(d.leaders)?d.leaders:[];drawBoards()}).catch(()=>{})}
+window.Sandbox.api('GET','/api/auth/me').then(d=>{me=String(d.username||'');$('who').textContent=me||'you';drawBoards()}).catch(()=>{});
+const route=()=>{const on=location.hash==='#leaderboard';$('board').hidden=!on;clearInterval(poll);loadBoard();if(on)poll=setInterval(loadBoard,5000)};
+addEventListener('hashchange',route);
+
+// ---------- load the Blender models ----------
+(async()=>{
+  try{
+    const res=await fetch('items.glb');const len=+res.headers.get('content-length')||0;const rd=res.body.getReader();const parts=[];let got=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('pct').textContent=len?Math.round(got/len*100)+'%':Math.round(got/1024)+' KB'}
+    const buf=await new Blob(parts).arrayBuffer();
+    new GLTFLoader().parse(buf,'',g=>{prepTemplates(g.scene);$('load').remove();route();nextBag();frame();$('play').focus()},e=>{console.error(e);const l=$('load');if(l)l.textContent='Could not load the 3D models.'});
+  }catch(e){$('load').textContent='Could not load the 3D models.'}
+})();
+}
+</script>
+</body>
+</html>
